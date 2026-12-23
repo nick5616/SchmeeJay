@@ -7,7 +7,7 @@ import { camelot, keyName, shiftKey } from '../analysis/key';
 import { seek } from '../controls/deck-actions';
 import { HOT_CUE_COLORS } from '../library/types';
 import { onFrame } from './frame';
-import { renderOverview } from './waveform-draw';
+import { MEMORY_CUE_COLOR, renderOverview } from './waveform-draw';
 import { DropTarget } from './parts/DropTarget';
 
 function Toggle({ on, label, title, onClick }: { on: boolean; label: string; title: string; onClick: () => void }) {
@@ -57,6 +57,12 @@ function Overview({ deck }: { deck: DeckId }) {
         g.fillStyle = HOT_CUE_COLORS[i];
         g.fillRect((cue.sec / len) * w, 0, 2 * dpr, h);
       });
+      g.fillStyle = MEMORY_CUE_COLOR;
+      for (const m of track.memoryCues ?? []) {
+        const mx = (m.sec / len) * w;
+        g.fillRect(mx - 2 * dpr, 0, 5 * dpr, 4 * dpr);
+        if (m.endSec !== undefined) g.fillRect(mx, 0, Math.max(dpr, ((m.endSec - m.sec) / len) * w), 2 * dpr);
+      }
       g.fillStyle = '#ff7a00';
       g.fillRect((s.decks[deck].cuePointSec / len) * w, 0, dpr, h);
       g.fillStyle = '#fff';

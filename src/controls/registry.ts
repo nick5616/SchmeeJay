@@ -44,7 +44,7 @@ export type ControlId =
   | 'room.talk'
   | `visuals.preset${1 | 2 | 3 | 4 | 5 | 6 | 7 | 8}`
   | 'visuals.next' | 'visuals.blackout' | 'visuals.auto' | 'visuals.intensity'
-  | 'mixer.crossfader' | 'mixer.masterLevel' | 'mixer.hpMix' | 'mixer.hpLevel' | 'mixer.micLevel'
+  | 'mixer.crossfader' | 'mixer.masterLevel' | 'mixer.masterCue' | 'mixer.hpMix' | 'mixer.hpLevel' | 'mixer.micLevel'
   | 'mixer.smartCfx' | 'mixer.smartFader'
   | 'browse'
   | 'fx.beatLeft' | 'fx.beatRight' | 'fx.select' | 'fx.chSelect' | 'fx.levelDepth' | 'fx.onOff';
@@ -58,7 +58,7 @@ for (const deck of [1, 2] as const) {
     job: 'Hold to use the second function printed under other controls.' });
   add({ id: `${p}.play`, label: 'PLAY/PAUSE ▶/❚❚', kind: 'button', section: 'deck', deck,
     job: 'Start or pause the track.',
-    shiftJob: 'Plays in reverse while held, then returns to where the track would have been (slip).' });
+    shiftJob: 'Stutter: back to the cue point and keep playing.' });
   add({ id: `${p}.cue`, label: 'CUE', kind: 'button', section: 'deck', deck,
     job: 'Paused: set the cue point here, or hold at the cue point to preview. Playing: return to the cue point and pause.',
     shiftJob: 'Jump to the start of the track.' });
@@ -80,11 +80,11 @@ for (const deck of [1, 2] as const) {
     job: 'Looping: exit the loop. Not looping: jump back into the last loop.',
     shiftJob: 'Jump back to the loop in point and stop.' });
   add({ id: `${p}.loopCallLeft`, label: 'CUE/LOOP CALL ◀', shiftLabel: '1/2X', kind: 'button', section: 'deck', deck,
-    job: 'Looping: halve the loop. Otherwise: jump to the previous hot cue.',
-    shiftJob: 'Jump back 32 beats.' });
+    job: 'Looping: halve the loop. Otherwise: call the previous memory cue or memory loop.',
+    shiftJob: 'Delete the memory cue or loop at the playhead.' });
   add({ id: `${p}.loopCallRight`, label: 'CUE/LOOP CALL ▶', shiftLabel: '2X', kind: 'button', section: 'deck', deck,
-    job: 'Looping: double the loop. Otherwise: jump to the next hot cue.',
-    shiftJob: 'Jump forward 32 beats.' });
+    job: 'Looping: double the loop. Otherwise: call the next memory cue or memory loop.',
+    shiftJob: 'Save a memory cue here, or the active loop as a memory loop (up to 10 per track).' });
   add({ id: `${p}.mode.hotCue`, label: 'HOT CUE', shiftLabel: 'KEYBOARD', kind: 'button', section: 'deck', deck,
     job: 'Pads set and call hot cues A-H.', shiftJob: 'Keyboard mode: pads play hot cue A at different keys.' });
   add({ id: `${p}.mode.padFx1`, label: 'PAD FX1', shiftLabel: 'PAD FX2', kind: 'button', section: 'deck', deck,
@@ -98,7 +98,7 @@ for (const deck of [1, 2] as const) {
       job: 'Does what the selected pad mode says.', shiftJob: 'Hot cue mode: delete this hot cue. Sampler: stop the slot.' });
   }
   add({ id: `${p}.load`, label: 'LOAD', kind: 'button', section: 'browser', deck,
-    job: `Load the selected library track onto deck ${deck}.` });
+    job: `Load the selected library track onto deck ${deck}. Press twice quickly: instant doubles (the other deck's track, at the same place and tempo).` });
 
   const c = `ch${deck}` as const;
   add({ id: `${c}.trim`, label: 'TRIM', kind: 'knob', section: 'mixer', deck, defaultValue: 0.5,
@@ -109,7 +109,8 @@ for (const deck of [1, 2] as const) {
   add({ id: `${c}.cfx`, label: 'CFX', kind: 'knob', section: 'mixer', deck, defaultValue: 0.5,
     job: 'Color FX filter. Left: low-pass. Right: high-pass. Center: off. With SMART CFX on, adds a beat echo.' });
   add({ id: `${c}.cue`, label: 'CUE', kind: 'button', section: 'mixer', deck,
-    job: 'Send this channel to the headphones.' });
+    job: 'Send this channel to the headphones.',
+    shiftJob: 'Tap on the beat (four or more taps) to set the track’s BPM and beat grid.' });
   add({ id: `${c}.fader`, label: 'CH FADER', kind: 'fader', section: 'mixer', deck, defaultValue: 1,
     job: 'Channel volume.' });
 }
@@ -118,6 +119,8 @@ add({ id: 'mixer.crossfader', label: 'CROSSFADER', kind: 'crossfader', section: 
   job: 'Blend between deck 1 (left) and deck 2 (right).' });
 add({ id: 'mixer.masterLevel', label: 'MASTER LEVEL', kind: 'knob', section: 'mixer', defaultValue: 0.75,
   job: 'Master output volume. Listeners hear the master after the limiter.' });
+add({ id: 'mixer.masterCue', label: 'MASTER CUE', kind: 'button', section: 'mixer',
+  job: 'Put the master in the headphones on the cue side, to check what the room hears while you cue.' });
 add({ id: 'mixer.hpMix', label: 'HEADPHONES MIX', shiftLabel: 'CUE ◀▶ MASTER', kind: 'knob', section: 'mixer', defaultValue: 0,
   job: 'Headphone balance between the cued channels (left) and the master (right).' });
 add({ id: 'mixer.hpLevel', label: 'HEADPHONES LEVEL', kind: 'knob', section: 'mixer', defaultValue: 0.7,

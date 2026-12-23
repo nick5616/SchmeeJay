@@ -104,6 +104,7 @@ function MixerSection() {
       <Btn id="deck2.load" className="small load" style={at(MIXER_W - 68, 24)} />
       <div className="mixer-top-knobs" style={at(4, 92, { width: MIXER_W - 8 })}>
         <Knob id="mixer.masterLevel" size={34} label="MASTER" />
+        <Btn id="mixer.masterCue" className="tiny hpcue master-cue">MASTER<br />CUE</Btn>
         <Knob id="mixer.hpLevel" size={34} label="PHONES LEVEL" />
         <Knob id="mixer.hpMix" size={34} label="PHONES MIX" bipolar />
         <Knob id="mixer.micLevel" size={34} label="MIC LEVEL" />

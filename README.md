@@ -88,9 +88,11 @@ Shift is SHIFT on both decks. B / N move the crossfader. ↑ ↓ browse. T toggl
 ## What's in Deck mode
 
 - Two decks with varispeed playback, key lock (master tempo) and key shift via SoundTouch, scratch and pitch bend on the jog, ±6/10/16%/WIDE tempo ranges.
-- CUE, 8 hot cues per track (saved with the track), loops, beat loops, beat jump, rolls, trans, brake, reverse, an 8-slot sampler, BEAT SYNC with phase alignment and MASTER deck.
-- Mixer: TRIM, 3-band EQ, CFX filter, channel faders, constant-power crossfader, SMART FADER (bass swap), SMART CFX (filter plus echo), headphone cue with MIX and LEVEL, split cue, mic input.
-- Beat FX: echo, delay, ping pong, reverb, trans, flanger on channel 1, 2, or master.
+- CUE and stutter (SHIFT + PLAY), 8 hot cues and up to 10 memory cues or memory loops per track (saved with the track; CUE/LOOP CALL ◀ ▶ calls them, SHIFT + ▶ saves, SHIFT + ◀ deletes), loops, beat loops, beat jump, rolls, trans, brake, reverse, an 8-slot sampler, BEAT SYNC with phase alignment and MASTER deck.
+- Instant doubles: press LOAD twice to put the other deck's track on this deck at the same place and tempo.
+- Beat tap: SHIFT + a channel's CUE, tapped on the beat, sets that track's BPM and beat grid.
+- Mixer: TRIM, 3-band EQ, CFX filter, channel faders, constant-power crossfader, SMART FADER (bass swap), SMART CFX (filter plus echo), headphone cue with MASTER CUE, MIX and LEVEL, split cue, mic input.
+- Beat FX: echo, delay, ping pong, reverb, trans, flanger, phaser, roll, and vinyl brake on channel 1, 2, or master.
 - Master: true-peak limiter at -1 dBTP (4x oversampled, look-ahead) and a meter with momentary and short-term LUFS, true peak, and limiter gain reduction.
 - Analysis in a worker: BPM, beat grid, downbeat, phrases (section changes, colored by energy), key (shown in Camelot and as heard after tempo and key shift), 3-band waveform; cached in IndexedDB.
 - Live inputs: two strips with source picker, TRIM, 3-band EQ, filter, fader, CUE, and crossfader assign (A, THRU, B).

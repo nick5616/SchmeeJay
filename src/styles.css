@@ -663,6 +663,15 @@ kbd {
   display: flex;
   justify-content: space-between;
 }
+.mixer-top-knobs .btn-wrap {
+  align-self: center;
+}
+.btn.master-cue {
+  height: 28px;
+  min-width: 38px;
+  line-height: 1.1;
+  font-size: 7px;
+}
 .mixer-top-knobs .ctl-label {
   font-size: 8px;
 }

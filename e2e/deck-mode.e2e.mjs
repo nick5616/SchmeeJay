@@ -91,11 +91,13 @@ await page.waitForSelector('.sg-start');
 await page.click('.sg-start');
 await page.waitForFunction(() => window.__shmeejay?.getState().ui.audioReady, null, { timeout: 20000 });
 
-const S = () => page.evaluate(() => { const s = window.__shmeejay.getState(); return JSON.parse(JSON.stringify({ decks: s.decks, mixer: s.mixer, beatFx: s.beatFx, lib: Object.values(s.library.tracks).map(t => ({ id: t.id, title: t.title, bpm: t.bpm, hotCues: t.hotCues, cue: t.cuePointSec })), analysis: Object.fromEntries(Object.entries(s.analysis).map(([k, v]) => [k, typeof v === 'object' ? { bpm: v.bpm, first: v.firstBeatSec } : v])) })); });
+const S = () => page.evaluate(() => { const s = window.__shmeejay.getState(); return JSON.parse(JSON.stringify({ decks: s.decks, mixer: s.mixer, beatFx: s.beatFx, lib: Object.values(s.library.tracks).map(t => ({ id: t.id, title: t.title, bpm: t.bpm, hotCues: t.hotCues, mem: t.memoryCues ?? [], cue: t.cuePointSec })), analysis: Object.fromEntries(Object.entries(s.analysis).map(([k, v]) => [k, typeof v === 'object' ? { bpm: v.bpm, first: v.firstBeatSec } : v])) })); });
 const pos = (d) => page.evaluate((d) => window.__shmeejay.getEngine().decks[d].position(), d);
 const ev = (e) => page.evaluate((e) => window.__shmeejay.dispatch({ source: 'remote', ...e }), e);
 const press = async (id) => { await ev({ id, type: 'press' }); await ev({ id, type: 'release' }); };
 const wait = (ms) => page.waitForTimeout(ms);
+const shiftPress = async (d, id) => { await ev({ id: `deck${d}.shift`, type: 'press' }); await press(id); await ev({ id: `deck${d}.shift`, type: 'release' }); };
+const masterPeak = () => page.evaluate(() => { const a = window.__shmeejay.getEngine().master; const b = new Float32Array(a.fftSize); a.getFloatTimeDomainData(b); let m = 0; for (const v of b) m = Math.max(m, Math.abs(v)); return m; });
 
 await page.keyboard.press('Tab');
 await page.waitForSelector('.library', { timeout: 5000 }).catch(() => page.click('.rb-btn:has-text("Library")'));
@@ -104,6 +106,7 @@ await page.setInputFiles('.library input[type=file][multiple]', [
   path.join(dir, 'Test Artist - Loop 128.wav'), path.join(dir, 'Other Artist - Loop 124.wav'), path.join(dir, 'Aiff Artist - Loop 100.aif')]);
 await page.waitForFunction(() => Object.keys(window.__shmeejay.getState().library.tracks).length === 3, null, { timeout: 20000 });
 let s = await S();
+let s2;
 const id128 = s.lib.find((t) => t.title === 'Loop 128').id;
 const id124 = s.lib.find((t) => t.title === 'Loop 124').id;
 const id100 = s.lib.find((t) => t.title === 'Loop 100').id;
@@ -159,17 +162,83 @@ await wait(60);
 p = await pos(1);
 check('hot cue A recall', Math.abs(p.sec - hcA.sec) < 0.1, `${p.sec} vs ${hcA.sec}`);
 
+// Stutter: SHIFT + PLAY goes back to the cue point and keeps playing
+await wait(800);
+await shiftPress(1, 'deck1.play');
+await wait(80);
+p = await pos(1);
+s = await S();
+check('SHIFT+PLAY stutters from the cue point', s.decks[1].playing && p.sec - s.decks[1].cuePointSec > -0.01 && p.sec - s.decks[1].cuePointSec < 0.25, `${p.sec} vs cue ${s.decks[1].cuePointSec}`);
+
+// Memory cue: SHIFT + CUE/LOOP CALL ▶ saves, ◀ calls it back, SHIFT + ◀ deletes it
+await wait(500);
+await shiftPress(1, 'deck1.loopCallRight');
+s = await S();
+const mem = s.lib.find((t) => t.id === id128).mem;
+check('memory cue saved on the beat grid', mem.length === 1 && Math.abs(((mem[0].sec - f0) / beat) - Math.round((mem[0].sec - f0) / beat)) < 0.01, JSON.stringify(mem));
+await wait(1200);
+await press('deck1.loopCallLeft');
+await wait(60);
+p = await pos(1);
+check('CUE/LOOP CALL ◀ calls the memory cue', Math.abs(p.sec - mem[0].sec) < 0.12, `${p.sec} vs ${mem[0].sec}`);
+await shiftPress(1, 'deck1.loopCallLeft');
+s = await S();
+check('SHIFT + ◀ deletes the memory cue', s.lib.find((t) => t.id === id128).mem.length === 0);
+
+// Beat tap: SHIFT + channel CUE on the beat sets the BPM (the analysis is put back afterwards)
+const savedAnalysis = await page.evaluate((id) => JSON.stringify(window.__shmeejay.getState().analysis[id]), id128);
+const cueBefore = s.mixer.ch[1].cue;
+await page.evaluate(async () => {
+  const d = (e) => window.__shmeejay.dispatch({ source: 'remote', ...e });
+  d({ id: 'deck1.shift', type: 'press' });
+  const t0 = performance.now();
+  for (let i = 0; i < 8; i++) {
+    while (performance.now() < t0 + i * (60000 / 128)) await new Promise((r) => setTimeout(r, 1));
+    d({ id: 'ch1.cue', type: 'press' });
+    d({ id: 'ch1.cue', type: 'release' });
+  }
+  d({ id: 'deck1.shift', type: 'release' });
+});
+s = await S();
+check('SHIFT+CUE taps set 128 BPM', Math.abs(s.analysis[id128].bpm - 128) < 1 && s.mixer.ch[1].cue === cueBefore, `${s.analysis[id128].bpm}`);
+await page.evaluate(async ([id, a]) => {
+  const st = await import('/src/state/shmeejay-state.ts');
+  st.update((s) => { s.analysis[id] = JSON.parse(a); s.library.tracks[id].bpm = JSON.parse(a).bpm; });
+}, [id128, savedAnalysis]);
+
+// Instant doubles: LOAD twice on deck 2 puts deck 1's track there, in step
+await ev({ id: 'deck2.load', type: 'press' });
+await ev({ id: 'deck2.load', type: 'release' });
+await wait(100);
+await press('deck2.load');
+await page.waitForFunction(() => { const s = window.__shmeejay.getState(); return s.decks[2].status === 'ready' && s.decks[2].playing; }, null, { timeout: 15000 }).catch(() => {});
+await wait(500);
+s = await S();
+const [dp1, dp2] = await page.evaluate(() => [1, 2].map((d) => window.__shmeejay.getEngine().decks[d].position()));
+check('instant doubles: same track, same place, playing', s.decks[2].trackId === id128 && s.decks[2].playing && Math.abs(dp1.sec - dp2.sec) < 0.003 && Math.abs(dp1.speed - dp2.speed) < 1e-6, `${s.decks[2].trackId === id128} ${s.decks[2].playing} ${(dp1.sec - dp2.sec) * 1000} ms`);
+await press('deck2.play');
+
+// MASTER CUE
+await press('mixer.masterCue');
+s = await S();
+check('MASTER CUE on', s.mixer.masterCue === true);
+await press('mixer.masterCue');
+
 // Loop IN / OUT
 await press('deck1.loopIn');
 await wait(1000);
 await press('deck1.loopOut');
 s = await S();
 check('loop active', s.decks[1].loop.active, JSON.stringify(s.decks[1].loop));
+await shiftPress(1, 'deck1.loopCallRight');
+s2 = await S();
+const memLoop = s2.lib.find((t) => t.id === id128).mem;
+check('SHIFT + ▶ while looping saves a memory loop', memLoop.length === 1 && Math.abs(memLoop[0].sec - s.decks[1].loop.inSec) < 1e-6 && Math.abs(memLoop[0].endSec - s.decks[1].loop.outSec) < 1e-6, JSON.stringify(memLoop));
 await wait(2500);
 p = await pos(1);
 check('position stays in loop', p.sec >= s.decks[1].loop.inSec - 0.02 && p.sec <= s.decks[1].loop.outSec + 0.02, `${p.sec} in [${s.decks[1].loop.inSec}, ${s.decks[1].loop.outSec}]`);
 await press('deck1.loopCallLeft');
-let s2 = await S();
+s2 = await S();
 check('1/2X halves loop', Math.abs((s2.decks[1].loop.outSec - s2.decks[1].loop.inSec) * 2 - (s.decks[1].loop.outSec - s.decks[1].loop.inSec)) < 0.001);
 await press('deck1.reloopExit');
 s = await S();
@@ -243,6 +312,24 @@ check('beat fx on ch1 delay', s.beatFx.on && s.beatFx.channel === '1' && s.beatF
 await ev({ id: 'fx.chSelect', type: 'value', value: 1 });
 for (let i = 0; i < 4; i++) { await press('fx.select'); await wait(150); }
 await press('fx.onOff');
+
+// Vinyl brake Beat FX on the master: the sound slows to silence, and comes back at OFF
+while ((await S()).beatFx.kind !== 'vinylBrake') await press('fx.select');
+await press('fx.onOff');
+await wait(900);
+const braked = await masterPeak();
+await press('fx.onOff');
+await wait(300);
+const unbraked = await masterPeak();
+check('VINYL BRAKE Beat FX stops the sound, OFF brings it back', braked < 0.005 && unbraked > 0.05, `${braked.toFixed(4)} -> ${unbraked.toFixed(3)}`);
+// Roll (SHIFT + FX SELECT goes back one): repeats while on
+await shiftPress(1, 'fx.select');
+s = await S();
+await press('fx.onOff');
+await wait(700);
+const rolling = await masterPeak();
+await press('fx.onOff');
+check('ROLL Beat FX plays', s.beatFx.kind === 'roll' && rolling > 0.05, `${s.beatFx.kind} ${rolling.toFixed(3)}`);
 
 // Sampler
 await press('deck2.mode.sampler');
@@ -347,6 +434,7 @@ await page.waitForFunction((n) => Object.keys(window.__shmeejay?.getState().libr
 s = await S();
 check('library persists across reload', s.lib.length === libCount);
 check('hot cue persists', !!s.lib.find((t) => t.id === id128).hotCues[0]);
+check('memory loop persists', s.lib.find((t) => t.id === id128).mem.length === 1);
 check('no console errors', errors.length === 0, JSON.stringify(errors));
 console.log(results.join('\n'));
 console.log(`Screenshot: ${path.join(dir, 'deck-mode.png')}`);

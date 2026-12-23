@@ -4,7 +4,10 @@ DJ app plus listening room. The full spec is the "ShmeeJay spec" doc; this repo
 is being built phase by phase. **Deck mode is complete** (phases 1-2): the
 DDJ-FLX4 replica, audio engine, analysis (BPM, grid, phrases, key), library,
 keyboard, Web MIDI in and LED feedback out, live input strips, Talk, the
--1 dBTP true-peak limiter, and the ffmpeg.wasm fallback decoder. **Rooms
+-1 dBTP true-peak limiter, and the ffmpeg.wasm fallback decoder, plus rekordbox
+extras: memory cues and loops, stutter, instant doubles, beat tap, MASTER CUE,
+and phaser, roll, and vinyl brake Beat FX (pure cue and tap math in
+`src/controls/cue-math.ts`). **Rooms
 (phase 3) are in place**: room server, invite links, lobby, ON AIR broadcast
 over LiveKit, listener page, room clock, beat feed, now playing, presence,
 reactions, and session tracklists. **Visuals (phase 4) are in place**: WebGL2

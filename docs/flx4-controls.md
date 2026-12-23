@@ -31,6 +31,14 @@ them.**
 
 ## Unverified
 
+- **rekordbox functions not in the Mixxx map** (from memory of the DDJ-400/FLX4 rekordbox manuals; the official manual couldn't be fetched again on 2026-12-23):
+  - SHIFT + PLAY/PAUSE is **stutter** (back to the cue point, keep playing). Mixxx uses it for reverse; ShmeeJay follows rekordbox. Reverse is still on PAD FX2.
+  - CUE/LOOP CALL ◀ ▶ (not looping) call **memory cues and loops**; SHIFT + ◀ deletes and SHIFT + ▶ saves one. Mixxx uses SHIFT for a 32-beat jump instead.
+  - **LOAD twice** = instant doubles.
+  - **SHIFT + channel CUE** = beat tap (BPM and grid from the taps).
+  - **MASTER CUE** button: placed beside MASTER LEVEL. Its MIDI message isn't known (it may be handled inside the unit), so it works on screen only.
+  - **Beat FX list.** rekordbox offers more for the FLX4 (spiral, pitch, slip roll, helix, …). ShmeeJay adds phaser, roll, and vinyl brake to its own six; the rest aren't built.
+  - Not built: SHIFT + LOAD (sorting in rekordbox, unconfirmed), BROWSE press moving between tree and list (ShmeeJay has no tree), Smart CFX type selection.
 - **Panel layout.** Positions are approximate (loop section top left of each deck, tempo slider right of each jog, Beat FX top right of deck 2, BROWSE and LOAD at the top of the mixer). Compare with a photo of the unit.
 - **Labels with no MIDI message:** MASTER LEVEL, HEADPHONES LEVEL, MIC LEVEL, SMART CFX, SMART FADER. They are hardware-only or rekordbox-only, so the Mixxx map doesn't list them. Their behavior here is ShmeeJay's own (SMART FADER = bass swap on the crossfader, SMART CFX = filter plus beat echo).
 - **CH SELECT positions.** Treated as 1, 2, MASTER. The Mixxx script hints at a "1&2" position.

@@ -10,6 +10,8 @@ import { PRESETS, applyPreset } from '../visuals/scene';
 import { changeScene, nextScene } from '../visuals/dj-visuals';
 
 const SYNC_HOLD_MS = 1000;
+const DOUBLE_LOAD_MS = 400;
+const lastLoad: Record<DeckId, number> = { 1: 0, 2: 0 };
 const syncTimers: Partial<Record<DeckId, { timer: number; long: boolean }>> = {};
 
 function shiftHeld(d?: DeckId): boolean {
@@ -39,7 +41,6 @@ function handleDeck(d: DeckId, name: string, e: ControlEvent) {
       return;
     case 'play':
       if (press) deck.playPress(d, shift);
-      if (release) deck.playRelease(d);
       return;
     case 'cue':
       if (press) deck.cuePress(d, shift);
@@ -91,7 +92,16 @@ function handleDeck(d: DeckId, name: string, e: ControlEvent) {
       if (press) deck.loopCall(d, 1, shift);
       return;
     case 'load':
-      if (press) loadSelected(d);
+      if (!press) return;
+      // Pressed twice quickly: instant doubles.
+      if (performance.now() - lastLoad[d] < DOUBLE_LOAD_MS) {
+        lastLoad[d] = 0;
+        void deck.instantDouble(d);
+        update((s) => void (s.library.open = false));
+        return;
+      }
+      lastLoad[d] = performance.now();
+      loadSelected(d);
       return;
   }
 }
@@ -109,7 +119,9 @@ function loadSelected(d: DeckId) {
 
 function handleChannel(d: DeckId, name: string, e: ControlEvent) {
   if (name === 'cue') {
-    if (e.type === 'press') update((s) => void (s.mixer.ch[d].cue = !s.mixer.ch[d].cue));
+    if (e.type !== 'press') return;
+    if (shiftHeld(d)) deck.tapBeat(d);
+    else update((s) => void (s.mixer.ch[d].cue = !s.mixer.ch[d].cue));
     return;
   }
   if (e.type !== 'value') return;
@@ -143,6 +155,9 @@ function handleGlobal(id: ControlId, e: ControlEvent) {
         update((s) => void (s.mixer.micLevel = value));
         if (value > 0) getEngine()?.enableMic().catch(() => toast('Microphone permission was denied.'));
       }
+      return;
+    case 'mixer.masterCue':
+      if (press) update((s) => void (s.mixer.masterCue = !s.mixer.masterCue));
       return;
     case 'mixer.smartCfx':
       if (press) update((s) => void (s.mixer.smartCfx = !s.mixer.smartCfx));

@@ -4,6 +4,14 @@ export interface HotCue {
   sec: number;
 }
 
+/** A memory cue; with endSec it's a memory loop. */
+export interface MemoryCue {
+  sec: number;
+  endSec?: number;
+}
+
+export const MEMORY_CUE_LIMIT = 10;
+
 /** Where a track's audio file lives. */
 export type TrackSource =
   /** Copied into the Origin Private File System under this file name. */
@@ -29,6 +37,8 @@ export interface Track {
   isOwnTrack: boolean;
   /** Hot cues A-H belong to the track, so they follow it to either deck. */
   hotCues: (HotCue | null)[];
+  /** Memory cues and loops (rekordbox's MEMORY), called with CUE/LOOP CALL ◀ ▶. */
+  memoryCues?: MemoryCue[];
   cuePointSec?: number;
   /** Artwork as a Blob, stored with the track. */
   artwork?: Blob;

@@ -1,5 +1,5 @@
 // Beat FX unit: one effect at a time, timed to the master deck's beat.
-export const BEAT_FX_KINDS = ['echo', 'delay', 'pingPong', 'reverb', 'trans', 'flanger'] as const;
+export const BEAT_FX_KINDS = ['echo', 'delay', 'pingPong', 'reverb', 'trans', 'flanger', 'phaser', 'roll', 'vinylBrake'] as const;
 export type BeatFxKind = (typeof BEAT_FX_KINDS)[number];
 
 export const BEAT_FX_LABELS: Record<BeatFxKind, string> = {
@@ -9,7 +9,15 @@ export const BEAT_FX_LABELS: Record<BeatFxKind, string> = {
   reverb: 'REVERB',
   trans: 'TRANS',
   flanger: 'FLANGER',
+  phaser: 'PHASER',
+  roll: 'ROLL',
+  vinylBrake: 'VINYL BRAKE',
 };
+
+/** Effects that act once from the moment they turn on: rebuilt at every ON and OFF. */
+const ONE_SHOT: readonly BeatFxKind[] = ['roll', 'vinylBrake'];
+/** Longest roll or brake, seconds. */
+const MAX_ONE_SHOT_SEC = 8;
 
 export const BEAT_VALUES = [1 / 4, 1 / 2, 3 / 4, 1, 2, 4, 8, 16];
 
@@ -64,8 +72,9 @@ export class BeatFx {
     this.level = p.level;
     this.on = p.on;
     // Rebuild on a new effect, or to restart the gate in phase when TRANS turns on.
-    if (kindChanged || (p.on && !wasOn && this.kind === 'trans')) this.build();
-    else if (timingChanged) this.retime();
+    const oneShot = ONE_SHOT.includes(this.kind);
+    if (kindChanged || (p.on && !wasOn && this.kind === 'trans') || (oneShot && p.on !== wasOn)) this.build();
+    else if (timingChanged && !oneShot) this.retime();
     this.applyLevels();
   }
 
@@ -85,6 +94,10 @@ export class BeatFx {
 
   private applyLevels() {
     const t = this.ctx.currentTime;
+    if (this.kind === 'roll' || this.kind === 'vinylBrake') {
+      this.applyOneShotLevels(t);
+      return;
+    }
     const g = this.on ? this.level : 0;
     this.send.gain.setTargetAtTime(this.kind === 'trans' ? 0 : g, t, 0.01);
     if (this.kind === 'trans') {
@@ -94,6 +107,34 @@ export class BeatFx {
       this.dry.gain.setTargetAtTime(1, t, 0.01);
     }
     if (this.lfoDepth) this.lfoDepth.gain.setTargetAtTime(this.on ? this.level / 2 : 0, t, 0.005);
+  }
+
+  /** Roll and vinyl brake: the dry signal stays until [oneShotAt], then the effect takes over. */
+  private oneShotAt = 0;
+
+  private applyOneShotLevels(t: number) {
+    const dry = this.dry.gain;
+    if (!this.on) {
+      this.send.gain.setTargetAtTime(0, t, 0.01);
+      dry.cancelScheduledValues(t);
+      dry.setTargetAtTime(1, t, 0.005);
+      return;
+    }
+    this.send.gain.setValueAtTime(1, t);
+    const at = Math.max(t, this.oneShotAt);
+    if (this.kind === 'vinylBrake') {
+      // The brake replaces the sound outright; LEVEL/DEPTH doesn't apply.
+      dry.cancelScheduledValues(t);
+      dry.setValueAtTime(0, at);
+      return;
+    }
+    // Roll: LEVEL/DEPTH balances the repeat against the track, equal power.
+    const mix = this.level * (Math.PI / 2);
+    dry.cancelScheduledValues(t);
+    dry.setValueAtTime(dry.value, t);
+    dry.setTargetAtTime(Math.cos(mix), at, 0.004);
+    this.wet.gain.cancelScheduledValues(t);
+    this.wet.gain.setTargetAtTime(Math.sin(mix), t, 0.004);
   }
 
   private lfoDepth: GainNode | null = null;
@@ -111,6 +152,9 @@ export class BeatFx {
     this.delayTimes = [];
     this.send.disconnect();
     this.dry.gain.cancelScheduledValues(0);
+    this.wet.gain.cancelScheduledValues(0);
+    this.wet.gain.value = 1;
+    this.oneShotAt = 0;
     const period = Math.min(this.periodSec(), 2.9);
     const keep = <T extends AudioNode>(n: T) => {
       this.nodes.push(n);
@@ -174,6 +218,67 @@ export class BeatFx {
         lfo.connect(depth).connect(d.delayTime);
         lfo.start(this.nextBeatAt());
         this.lfo = lfo;
+        break;
+      }
+      case 'phaser': {
+        // Four all-pass stages swept by a beat-timed LFO; mixed with the dry signal they cut moving notches.
+        let node: AudioNode = this.send;
+        const sweep = ctx.createOscillator();
+        sweep.type = 'sine';
+        sweep.frequency.value = 1 / this.periodSec();
+        const depth = keep(ctx.createGain());
+        depth.gain.value = 700;
+        sweep.connect(depth);
+        for (let i = 0; i < 4; i++) {
+          const ap = keep(ctx.createBiquadFilter());
+          ap.type = 'allpass';
+          ap.frequency.value = 900;
+          ap.Q.value = 0.6;
+          depth.connect(ap.frequency);
+          node.connect(ap);
+          node = ap;
+        }
+        node.connect(this.wet);
+        sweep.start(this.nextBeatAt());
+        this.lfo = sweep;
+        break;
+      }
+      case 'roll': {
+        if (!this.on) break;
+        // Record one period from now, then repeat it: a delay line that feeds itself fully once the input closes.
+        const len = Math.min(this.periodSec(), MAX_ONE_SHOT_SEC);
+        const t0 = ctx.currentTime + 0.005;
+        const d = keep(ctx.createDelay(MAX_ONE_SHOT_SEC + 0.1));
+        d.delayTime.value = len;
+        const capture = keep(ctx.createGain());
+        capture.gain.setValueAtTime(0, 0);
+        capture.gain.setValueAtTime(1, t0);
+        capture.gain.setValueAtTime(0, t0 + len);
+        const fb = keep(ctx.createGain());
+        fb.gain.value = 1;
+        this.send.connect(capture).connect(d);
+        d.connect(fb).connect(d);
+        d.connect(this.wet);
+        this.oneShotAt = t0 + len;
+        break;
+      }
+      case 'vinylBrake': {
+        if (!this.on) break;
+        // A growing delay slows the sound like a platter stopping: delay t²/2T gives speed 1 - t/T.
+        const len = Math.min(this.periodSec(), MAX_ONE_SHOT_SEC);
+        const t0 = ctx.currentTime + 0.005;
+        const d = keep(ctx.createDelay(MAX_ONE_SHOT_SEC / 2 + 0.1));
+        const curve = new Float32Array(128);
+        for (let i = 0; i < curve.length; i++) {
+          const x = (i / (curve.length - 1)) * len;
+          curve[i] = (x * x) / (2 * len);
+        }
+        d.delayTime.setValueAtTime(0, 0);
+        d.delayTime.setValueCurveAtTime(curve, t0, len);
+        this.send.connect(d).connect(this.wet);
+        this.wet.gain.setValueAtTime(1, t0 + len * 0.8);
+        this.wet.gain.linearRampToValueAtTime(0, t0 + len);
+        this.oneShotAt = t0;
         break;
       }
       case 'trans': {

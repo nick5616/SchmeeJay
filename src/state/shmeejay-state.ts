@@ -94,6 +94,8 @@ export interface MixerState {
   crossfader: number;
   masterLevel: number;
   hpMix: number;
+  /** MASTER CUE: the master joins the cue side of the headphones. */
+  masterCue: boolean;
   hpLevel: number;
   micLevel: number;
   smartCfx: boolean;
@@ -305,6 +307,7 @@ export function initialState(): ShmeeJayState {
       crossfader: 0.5,
       masterLevel: 0.75,
       hpMix: 0,
+      masterCue: false,
       hpLevel: 0.7,
       micLevel: 0,
       smartCfx: false,

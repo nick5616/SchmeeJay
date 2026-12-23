@@ -71,6 +71,7 @@ export function controlLit(s: ShmeeJayState, id: ControlId): boolean {
     }
   }
   switch (id) {
+    case 'mixer.masterCue': return s.mixer.masterCue;
     case 'mixer.smartCfx': return s.mixer.smartCfx;
     case 'mixer.smartFader': return s.mixer.smartFader;
     case 'fx.onOff': return s.beatFx.on;

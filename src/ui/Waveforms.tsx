@@ -44,6 +44,7 @@ export function Waveforms() {
             grid: deckGrid(s, d),
             phrases: a?.phrases ?? [],
             hotCues: track?.hotCues ?? [],
+            memoryCues: track?.memoryCues ?? [],
             cueSec: s.decks[d].cuePointSec,
             loop: s.decks[d].loop,
           },

@@ -2,7 +2,9 @@
 import type { Waveform } from '../analysis/analyze';
 import type { Phrase } from '../analysis/phrases';
 import type { BeatGrid } from '../audio/beats';
-import { HOT_CUE_COLORS, HOT_CUE_LETTERS, type HotCue } from '../library/types';
+import { HOT_CUE_COLORS, HOT_CUE_LETTERS, type HotCue, type MemoryCue } from '../library/types';
+
+export const MEMORY_CUE_COLOR = '#ff3b30';
 import type { LoopState } from '../state/shmeejay-state';
 
 export const BAND_COLORS = { low: '#1f6fff', mid: '#ff9a1f', high: '#f2f2f2' };
@@ -11,6 +13,7 @@ export interface Marks {
   grid: BeatGrid | null;
   phrases: Phrase[];
   hotCues: (HotCue | null)[];
+  memoryCues: MemoryCue[];
   cueSec: number;
   loop: LoopState;
 }
@@ -105,7 +108,25 @@ export function drawScrolling(
     }
   }
 
-  // Memory cue
+  // Memory cues and loops: red marks along the top, as in rekordbox.
+  g.fillStyle = MEMORY_CUE_COLOR;
+  for (const m of marks.memoryCues) {
+    const mx = xAt(m.sec);
+    if (m.endSec !== undefined) {
+      const ex = xAt(m.endSec);
+      if (ex < x0 || mx > x0 + w) continue;
+      g.fillRect(mx, y0, Math.max(dpr, ex - mx), 3 * dpr);
+    }
+    if (mx < x0 - 10 || mx > x0 + w + 10) continue;
+    g.beginPath();
+    g.moveTo(mx - 5 * dpr, y0);
+    g.lineTo(mx + 5 * dpr, y0);
+    g.lineTo(mx, y0 + 7 * dpr);
+    g.fill();
+    g.fillRect(mx, y0, dpr, h * 0.35);
+  }
+
+  // Cue point
   const cx = xAt(marks.cueSec);
   g.fillStyle = '#ff7a00';
   g.beginPath();

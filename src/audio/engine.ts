@@ -173,6 +173,10 @@ async function buildEngine(): Promise<Engine> {
   const hpLevel = ctx.createGain();
   cueBus.connect(hpCue).connect(hpLevel);
   masterOut.connect(hpMaster).connect(hpLevel);
+  // MASTER CUE puts the master on the cue side too.
+  const masterCue = ctx.createGain();
+  masterCue.gain.value = 0;
+  masterOut.connect(masterCue).connect(cueBus);
 
   // Split cue: mono cue in the left ear, mono master in the right.
   const splitMerger = ctx.createChannelMerger(2);
@@ -338,7 +342,8 @@ async function buildEngine(): Promise<Engine> {
     }
     applyTalk(s.mixer.talk);
     // Nothing cued: the headphones hear the master.
-    const anyCue = s.mixer.ch[1].cue || s.mixer.ch[2].cue || s.mixer.live[1].cue || s.mixer.live[2].cue;
+    const anyCue = s.mixer.ch[1].cue || s.mixer.ch[2].cue || s.mixer.live[1].cue || s.mixer.live[2].cue || s.mixer.masterCue;
+    smooth(masterCue.gain, s.mixer.masterCue ? 1 : 0);
     const hp = headphoneMixGains(anyCue ? s.mixer.hpMix : 1);
     smooth(hpCue.gain, hp.cue);
     smooth(hpMaster.gain, hp.master);
